@@ -176,7 +176,7 @@ tbody tr:hover .row-actions{opacity:1;pointer-events:auto}
 .fiche-comment{background:var(--bg);border-radius:8px;padding:12px 14px;font-size:13px;line-height:1.7;color:var(--text);white-space:pre-wrap;max-height:180px;overflow-y:auto}
 .fiche-footer{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:1.25rem;padding-top:1rem;border-top:1px solid var(--border)}
 .fiche-author{font-size:12px;color:var(--text3)}
-.fiche-footer-actions{display:flex;gap:8px}
+.fiche-footer-actions{display:flex;gap:8px;flex-wrap:wrap}
 
 /* ═══ LOADER & TOAST ════════════════════════════════════════════════════════ */
 .loader{position:fixed;inset:0;background:rgba(0,0,0,.08);backdrop-filter:blur(2px);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:300;font-size:14px;color:var(--text2);gap:12px}
@@ -352,6 +352,7 @@ button.user-badge{cursor:pointer;font-family:inherit}
     <div class="fiche-footer">
       <span class="fiche-author" id="d-author"></span>
       <div class="fiche-footer-actions">
+        <button class="btn" id="d-del-btn" style="color:#c62828;border-color:#c62828">Supprimer</button>
         <button class="btn" id="d-cloture-btn"></button>
         <button class="btn" onclick="closeDetail()">Fermer</button>
         <button class="btn btn-dark" id="d-edit-btn">Modifier</button>
@@ -672,6 +673,8 @@ function openDetail(id) {
   document.getElementById('d-author').textContent=s.author?'Créé par : '+s.author:'';
   document.getElementById('d-edit-btn').hidden=!peutModifier();
   document.getElementById('d-cloture-btn').hidden=!peutModifier();
+  document.getElementById('d-del-btn').hidden=!peutModifier();
+  document.getElementById('d-del-btn').onclick=function(){ delSaisine(id); };
   document.getElementById('d-edit-btn').onclick=function(){ closeDetail(); openEdit(id); };
   var cbtn=document.getElementById('d-cloture-btn');
   cbtn.textContent=closed?'Rouvrir la saisine':'Clôturer la saisine';
@@ -740,6 +743,7 @@ function setAdding(b){
 }
 function delSaisine(id){
   if (!confirm('Supprimer cette saisine ? (récupérable dans « Supprimées »)')) return;
+  closeDetail();
   modifier(id, {supprime:new Date().toISOString()}, 'Saisine supprimée');
 }
 
