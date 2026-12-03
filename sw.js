@@ -1,5 +1,5 @@
 // Garde une copie de l'application pour qu'elle s'ouvre sans réseau.
-const CACHE = "arpd-v7";
+const CACHE = "arpd-v8";
 const FB = "https://www.gstatic.com/firebasejs/13.4.0/";
 const FICHIERS = ["./", "index.html", "saisines.html", "config.js",
   "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css",

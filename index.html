@@ -107,6 +107,7 @@ button.danger{color:#b3261e;border-color:#e3b1ad}
       <span class="badge nonforme">F Non formé</span>
     </div>
     <input id="fTexte" placeholder="Nom, commune, affaire, compétence…">
+    <div class="ligne"><select id="fDept" aria-label="Département"><option value="">Tous les départements</option><option value="02">02 – Aisne</option><option value="59">59 – Nord</option><option value="60">60 – Oise</option><option value="62">62 – Pas-de-Calais</option><option value="80">80 – Somme</option><option value="BE">Belgique</option></select></div>
     <div class="ligne">
       <select id="fCat"><option value="">Toutes catégories</option><option value="libre">Formés sans affaire</option><option value="occupe">Formés avec affaire(s)</option><option value="nonforme">Non formés</option></select>
       <select id="fDispo"><option value="">Dispo ou non</option><option value="oui">Disponibles</option><option value="non">Indisponibles</option></select>
@@ -139,7 +140,6 @@ button.danger{color:#b3261e;border-color:#e3b1ad}
     <label for="competences">Compétences</label><input id="competences">
     <label for="activites">Activités qui intéressent</label><input id="activites">
     <label class="case"><input type="checkbox" id="whatsapp">WhatsApp</label>
-    <label class="case"><input type="checkbox" id="carte_enq">Carte enquêteur</label>
     <label class="case"><input type="checkbox" id="forme">Formation effectuée</label>
     <label for="formation_detail">Précision sur la formation</label><input id="formation_detail" placeholder="Ex. : en attente, manque module 3">
     <label class="case"><input type="checkbox" id="disponible" checked>Disponible</label>
@@ -290,13 +290,24 @@ function fiche(m, km){
     ${dossiersDe(m).map((d,i) => `<div class="dossier"><span>Affaire ${esc(d)}</span>${peutModifier() ? `<button data-a="clore" data-i="${i}">Clôturer</button>` : ""}</div>`).join("")}
     ${m.clos?.length ? `<small>Affaires clôturées : ${esc(m.clos.join(", "))}</small>` : ""}
     <small>${esc(m.adresse)}${m.position_approx ? " — <b>position approximative, à vérifier</b>" : ""}</small>
-    <small>${esc([m.antenne && "Antenne " + m.antenne, m.fonction, !m.forme && m.formation_detail, m.carte && "Carte enquêteur", m.whatsapp && "WhatsApp"].filter(Boolean).join(" · "))}</small>
+    <small>${esc([m.antenne && "Antenne " + m.antenne, m.fonction, !m.forme && m.formation_detail, m.whatsapp && "WhatsApp"].filter(Boolean).join(" · "))}</small>
     ${m.competences || m.profession || m.activites ? `<details><summary>Profil</summary><small>${esc(m.profession)}</small><small>${esc(m.competences)}</small><small>${esc(m.activites)}</small></details>` : ""}<small>${[tel, mail].filter(Boolean).join(" · ")}</small>
     <div class="ligne"><button data-a="voir">Voir sur la carte</button>${boutons}</div></div>`;
 }
-function afficherMarqueurs(){
+// Membres à montrer sur la carte, selon l'onglet ouvert et ses filtres
+function visiblesSurCarte(){
+  if (!$("vue-liste").hidden) return membresFiltres();
+  if (!$("vue-recherche").hidden){
+    if (lieu) return proposes;
+    if ($("rSansAffaire").checked) return membres.filter(m => m.forme && m.affaires === 0 && ($("rIndispo").checked || m.disponible));
+  }
+  return membres;
+}
+function majCarte(){
+  if (!coucheMembres) return;
   coucheMembres.clearLayers(); marqueurs = {};
-  membres.forEach(m => {
+  if ($("vue-recherche").hidden) coucheRecherche.remove(); else coucheRecherche.addTo(carte);
+  visiblesSurCarte().forEach(m => {
     const c = categorie(m);
     const icone = L.divIcon({className:"", iconSize:[26,26], iconAnchor:[13,13],
       html:`<div class="pin ${c} ${m.disponible ? "" : "absent"}">${c === "libre" ? "✓" : c === "occupe" ? Number(m.affaires) : "F"}</div>`});
@@ -304,17 +315,22 @@ function afficherMarqueurs(){
       .bindPopup(`<b>${esc(m.prenom)} ${esc(m.nom)}</b><br>${libelle(m)}${dossiersDe(m).length ? " : " + esc(dossiersDe(m).join(", ")) : ""}${m.disponible ? "" : " · indisponible"}<br>${esc(m.telephone)}`);
   });
 }
-function afficherListe(){
-  const t = $("fTexte").value.toLowerCase(), c = $("fCat").value, d = $("fDispo").value;
-  const f = membres.filter(m => (!t || `${m.prenom} ${m.nom} ${m.adresse} ${m.antenne||""} ${m.fonction||""} ${m.competences||""} ${m.profession||""} ${dossiersDe(m).join(" ")}`.toLowerCase().includes(t))
+function membresFiltres(){
+  const t = $("fTexte").value.toLowerCase(), c = $("fCat").value, d = $("fDispo").value, dep = $("fDept").value;
+  return membres.filter(m => (!dep || String(m.departement) === dep) && (!t || `${m.prenom} ${m.nom} ${m.adresse} ${m.antenne||""} ${m.fonction||""} ${m.competences||""} ${m.profession||""} ${dossiersDe(m).join(" ")}`.toLowerCase().includes(t))
     && (!c || categorie(m) === c) && (!d || m.disponible === (d === "oui")));
+}
+function afficherListe(){
+  const f = membresFiltres();
   $("compte").textContent = `${f.length} membre(s) sur ${membres.length}`;
   $("liste").innerHTML = f.map(m => fiche(m)).join("");
+  majCarte();
 }
+let proposes = [];
 function chercher(){
   coucheRecherche.clearLayers();
   $("rayonVal").textContent = $("rayon").value;
-  if (!lieu){ $("resultats").innerHTML = ""; return; }
+  if (!lieu){ proposes = []; $("resultats").innerHTML = ""; majCarte(); return; }
   const rayon = Number($("rayon").value);
   L.circle([lieu.lat, lieu.lon], {radius: rayon*1000, color:"#b3261e", weight:2, fillOpacity:.05}).addTo(coucheRecherche);
   L.circleMarker([lieu.lat, lieu.lon], {radius:9, color:"#fff", weight:3, fillColor:"#b3261e", fillOpacity:1}).addTo(coucheRecherche).bindTooltip("Disparition");
@@ -323,12 +339,15 @@ function chercher(){
   const ok = dans.filter(x => x.m.forme && ($("rIndispo").checked || x.m.disponible) && (!$("rSansAffaire").checked || x.m.affaires === 0));
   const tri = $("tri").value;
   ok.sort((a,b) => (b.m.disponible - a.m.disponible) || (tri === "charge" ? a.m.affaires - b.m.affaires : 0) || a.km - b.km);
+  proposes = ok.map(x => x.m);
   let html = `<p class="info"><b>${esc(lieu.label)}</b><br>${ok.length} personne(s) proposée(s). Dans le rayon : ${dans.filter(x => !x.m.forme).length} non formé(s) (exclus), ${dans.filter(x => x.m.forme && !x.m.disponible).length} formé(s) indisponible(s).</p>`;
   if (!ok.length){
     const proche = avecKm.filter(x => x.m.forme && x.m.disponible).sort((a,b) => a.km - b.km)[0];
+    if (proche) proposes = [proche.m];
     html += `<p class="msg">Personne ne correspond dans ce rayon.</p>` + (proche ? `<p class="info">Formé disponible le plus proche :</p>${fiche(proche.m, proche.km)}` : "");
   }
   $("resultats").innerHTML = html + ok.map(x => fiche(x.m, x.km)).join("");
+  majCarte();
 }
 function afficherAffaires(){
   const t = $("aTexte").value.toLowerCase(), groupes = new Map();
@@ -349,7 +368,7 @@ function afficherHistorique(){
   $("journal").innerHTML = recents.length ? recents.map(m => `<div class="fiche"><b>${esc(m.prenom)} ${esc(m.nom)}</b><small>${quand(m.historique[0].quand)} — ${esc(m.historique[0].quoi)}</small>
     ${peutModifier() ? `<div class="ligne"><button data-restaurer="${esc(m.id)}">↶ Annuler cette action</button></div>` : ""}</div>`).join("") : '<p class="info">Aucune.</p>';
 }
-function afficherTout(){ afficherMarqueurs(); afficherListe(); chercher(); afficherAffaires(); afficherHistorique(); }
+function afficherTout(){ afficherListe(); chercher(); afficherAffaires(); afficherHistorique(); }
 $("aTexte").addEventListener("input", afficherAffaires);
 function definirLieu(l){ lieu = l; $("rSugg").innerHTML = ""; chercher(); cadrer(); }
 function cadrer(){ if (lieu) carte.fitBounds(L.latLng(lieu.lat, lieu.lon).toBounds(Math.max(Number($("rayon").value), 5) * 2000)); }
@@ -407,6 +426,7 @@ function autocompletion(champ, zone, choisir, invalider, avecBelgique){
 function ouvrir(vue){
   document.querySelectorAll(".vue").forEach(v => v.hidden = v.id !== "vue-" + vue);
   document.querySelectorAll("nav button").forEach(b => b.classList.toggle("actif", b.dataset.vue === vue));
+  majCarte();
   if (vue === "admin") chargerAcces();
 }
 function viderForm(){
@@ -418,7 +438,7 @@ function editer(m){
   viderForm(); enEdition = m;
   ["prenom","nom","telephone","email","adresse",...TEXTES].forEach(k => $(k).value = m[k] ?? "");
   $("dossiers").value = dossiersDe(m).join(", ");
-  $("whatsapp").checked = !!m.whatsapp; $("carte_enq").checked = !!m.carte;
+  $("whatsapp").checked = !!m.whatsapp; 
   $("forme").checked = m.forme; $("disponible").checked = m.disponible; $("dossiers").disabled = !m.forme;
   adresseChoisie = {label:m.adresse, lat:m.lat, lon:m.lon, departement:m.departement, approx:m.position_approx};
   $("titreForm").textContent = "Modifier la fiche"; ouvrir("formulaire");
@@ -429,7 +449,7 @@ $("vue-formulaire").onsubmit = async e => {
   if (!adresseChoisie){ $("fMsg").textContent = "Choisissez l'adresse dans les propositions."; return; }
   const m = {prenom:$("prenom").value.trim(), nom:$("nom").value.trim(), telephone:$("telephone").value.trim(), email:$("email").value.trim(),
     adresse:adresseChoisie.label, departement:adresseChoisie.departement, lat:adresseChoisie.lat, lon:adresseChoisie.lon,
-    forme:$("forme").checked, disponible:$("disponible").checked, accord_rgpd:true, whatsapp:$("whatsapp").checked, carte:$("carte_enq").checked, position_approx: adresseChoisie.approx === true};
+    forme:$("forme").checked, disponible:$("disponible").checked, accord_rgpd:true, whatsapp:$("whatsapp").checked, position_approx: adresseChoisie.approx === true};
   TEXTES.forEach(k => m[k] = $(k).value.trim());
   m.dossiers = m.forme ? $("dossiers").value.split(",").map(x => x.trim()).filter(Boolean) : [];
   m.affaires = m.dossiers.length;
@@ -480,7 +500,7 @@ $("panneau").addEventListener("click", async e => {
 
 /* ---------- Export ---------- */
 $("btnCsv").onclick = () => {
-  const cols = ["prenom","nom","telephone","email","adresse","departement","lat","lon","forme","disponible","affaires","dossiers","clos","whatsapp","carte",...TEXTES];
+  const cols = ["prenom","nom","telephone","email","adresse","departement","lat","lon","forme","disponible","affaires","dossiers","clos","whatsapp",...TEXTES];
   const cel = v => { let s = String(v ?? ""); if (/^[=+\-@]/.test(s)) s = "'" + s; return `"${s.replace(/"/g,'""')}"`; };
   const csv = "﻿" + [cols.join(";"), ...membres.map(m => cols.map(k => cel(k === "dossiers" ? dossiersDe(m).join(", ") : k === "clos" ? (m.clos || []).join(", ") : m[k])).join(";"))].join("\r\n");
   const a = document.createElement("a");
@@ -621,7 +641,12 @@ $("btnMdp").onclick = async () => {
 document.querySelectorAll("nav button").forEach(b => b.onclick = () => { if (b.dataset.vue === "formulaire") viderForm(); ouvrir(b.dataset.vue); });
 $("rayon").addEventListener("change", cadrer);
 ["rayon","tri","rSansAffaire","rIndispo"].forEach(id => $(id).addEventListener("input", chercher));
-["fTexte","fCat","fDispo"].forEach(id => $(id).addEventListener("input", afficherListe));
+["fTexte","fCat","fDispo","fDept"].forEach(id => $(id).addEventListener("input", afficherListe));
+// Recadre la carte sur le résultat du filtre
+["fCat","fDispo","fDept"].forEach(id => $(id).addEventListener("change", () => {
+  const f = membresFiltres();
+  if (f.length) carte.fitBounds(L.latLngBounds(f.map(m => [m.lat, m.lon])), {padding: [40, 40], maxZoom: 11, animate: false});
+}));
 $("btnMaj").onclick = charger;
 // Les changements faits par les autres apparaissent au retour sur l'onglet
 document.addEventListener("visibilitychange", () => { if (!document.hidden && role) charger(); });
