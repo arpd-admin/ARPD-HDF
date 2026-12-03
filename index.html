@@ -55,6 +55,7 @@ button.danger{color:#b3261e;border-color:#e3b1ad}
 <body>
 <header>
   <h1>ARPD Hauts-de-France – Carte des membres</h1>
+  <a id="lienSaisines" href="saisines.html" style="color:#fff;border:1px solid #fff8;border-radius:6px;padding:6px 14px;text-decoration:none;font-weight:700">Saisines</a>
   <span id="qui"></span>
   <button id="btnMdp" hidden>Mot de passe</button>
   <button id="btnSortir" hidden>Se déconnecter</button>
@@ -641,6 +642,7 @@ async function demarrer(){
   auth.onAuthStateChanged(entrer);
 }
 window.addEventListener("hashchange", () => { if (location.hash.includes("cle=")) location.reload(); });
+if (location.hash) $("lienSaisines").href = "saisines.html" + location.hash;
 demarrer();
 </script>
 </body>

@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<meta name="robots" content="noindex, nofollow">
+<title>Suivi Saisines ARPD</title>
+<script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore-compat.js"></script>
+<script src="config.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+/* ═══ THÈMES ═══════════════════════════════════════════════════════════════════ */
+:root,[data-theme="sable"]{
+  --bg:#f5f4f0;--surface:#fff;--surface2:#faf9f6;
+  --border:#e2e0d8;--border2:#d0cec5;
+  --text:#1a1916;--text2:#6b6860;--text3:#9b9890;
+  --accent:#1a1916;--accent-fg:#fff;
+  --radius:10px;--shadow:0 2px 12px rgba(0,0,0,.07);--shadow-lg:0 12px 40px rgba(0,0,0,.12);
+}
+[data-theme="nuit"]{
+  --bg:#111110;--surface:#1c1b19;--surface2:#242320;
+  --border:#2e2d2a;--border2:#3a3936;
+  --text:#ede9e0;--text2:#8a8780;--text3:#5a5854;
+  --accent:#e8e4d8;--accent-fg:#1a1916;
+  --shadow:0 2px 12px rgba(0,0,0,.4);--shadow-lg:0 12px 40px rgba(0,0,0,.5);
+}
+[data-theme="marine"]{
+  --bg:#eef2f7;--surface:#fff;--surface2:#f4f7fb;
+  --border:#d0daea;--border2:#b8cade;
+  --text:#0d1f35;--text2:#4a6280;--text3:#8aa0ba;
+  --accent:#1a3a5c;--accent-fg:#fff;
+  --shadow:0 2px 12px rgba(13,31,53,.08);--shadow-lg:0 12px 40px rgba(13,31,53,.15);
+}
+[data-theme="foret"]{
+  --bg:#f0f4f0;--surface:#fff;--surface2:#f5f8f4;
+  --border:#cddece;--border2:#b3ccb4;
+  --text:#142014;--text2:#4a6b4a;--text3:#85a885;
+  --accent:#1e4a1e;--accent-fg:#fff;
+  --shadow:0 2px 12px rgba(20,32,20,.07);--shadow-lg:0 12px 40px rgba(20,32,20,.13);
+}
+[data-theme="bordeaux"]{
+  --bg:#f7f0f0;--surface:#fff;--surface2:#fdf6f6;
+  --border:#ead5d5;--border2:#d4b8b8;
+  --text:#2a0a0a;--text2:#7a4444;--text3:#b08080;
+  --accent:#6b1515;--accent-fg:#fff;
+  --shadow:0 2px 12px rgba(42,10,10,.07);--shadow-lg:0 12px 40px rgba(42,10,10,.13);
+}
+
+/* ═══ BASE ══════════════════════════════════════════════════════════════════ */
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;transition:background .25s,color .25s}
+
+/* ═══ TOPBAR ════════════════════════════════════════════════════════════════ */
+.topbar{background:var(--surface);border-bottom:1px solid var(--border);padding:0 2rem;height:58px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;transition:background .25s,border-color .25s}
+.topbar-logo{font-size:18px;font-weight:600;letter-spacing:-.02em}
+.topbar-right{display:flex;align-items:center;gap:10px}
+.user-badge{font-size:12px;color:var(--text2);background:var(--bg);padding:4px 12px;border-radius:20px;border:1px solid var(--border)}
+.sheet-link{font-size:12px;padding:7px 14px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);cursor:pointer;color:var(--text);display:flex;align-items:center;gap:5px;text-decoration:none}
+.sheet-link:hover{background:var(--bg)}
+
+.theme-btn{padding:7px 12px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);cursor:pointer;display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text2);position:relative}
+.theme-btn:hover{background:var(--bg)}
+.theme-palette{position:absolute;top:calc(100% + 8px);right:0;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:8px;display:none;flex-direction:column;gap:2px;box-shadow:var(--shadow-lg);min-width:150px;z-index:200}
+.theme-palette.open{display:flex}
+.theme-option{display:flex;align-items:center;gap:9px;padding:7px 10px;border-radius:7px;cursor:pointer;font-size:13px;color:var(--text);transition:background .12s}
+.theme-option:hover,.theme-option.active{background:var(--bg)}
+.theme-dot{width:13px;height:13px;border-radius:50%;border:1.5px solid rgba(0,0,0,.12);flex-shrink:0}
+
+/* ═══ LAYOUT ════════════════════════════════════════════════════════════════ */
+.container{max-width:1340px;margin:0 auto;padding:2rem}
+
+/* ═══ STATS ═════════════════════════════════════════════════════════════════ */
+.stats-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:1.75rem}
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:1.1rem 1.25rem;transition:background .25s,border-color .25s}
+.stat-lbl{font-size:11px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;color:var(--text3);margin-bottom:8px}
+.stat-val{font-size:30px;font-weight:600;line-height:1}
+.c-green{color:#2e7d32}.c-red{color:#c62828}.c-amber{color:#e65100}.c-grey{color:#6b6860}
+
+/* ═══ FORMULAIRE ════════════════════════════════════════════════════════════ */
+.form-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:1.5rem;margin-bottom:1.25rem;transition:background .25s,border-color .25s}
+.form-card h3{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--text3);margin-bottom:1.25rem}
+.form-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+.form-grid .full{grid-column:1/-1}
+.form-grid .half{grid-column:span 1}
+.form-actions{display:flex;justify-content:flex-end;margin-top:1rem}
+.fld label{display:block;font-size:12px;color:var(--text2);margin-bottom:5px;font-weight:500}
+input,select,textarea{width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-family:'DM Sans',sans-serif;font-size:13px;background:var(--bg);color:var(--text);outline:none;transition:border-color .15s,background .15s}
+input:focus,select:focus,textarea:focus{border-color:var(--accent);background:var(--surface)}
+textarea{resize:vertical;min-height:62px}
+.add-btn{padding:10px 22px;background:var(--accent);color:var(--accent-fg);border:none;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;transition:opacity .15s}
+.add-btn:hover{opacity:.88}
+.add-btn:disabled{opacity:.4;cursor:not-allowed}
+
+.dates-list{display:flex;flex-direction:column;gap:6px}
+.date-row{display:flex;gap:6px;align-items:center}
+.date-row input{flex:1}
+.btn-rm{padding:5px 10px;border:1px solid var(--border);border-radius:6px;background:var(--surface);cursor:pointer;font-size:13px;color:var(--text3);line-height:1;flex-shrink:0}
+.btn-rm:hover{border-color:#c62828;color:#c62828}
+.btn-add-date{margin-top:6px;padding:6px 12px;border:1px dashed var(--border);border-radius:6px;background:none;font-size:12px;color:var(--text2);cursor:pointer;width:100%;text-align:left}
+.btn-add-date:hover{border-color:var(--text);color:var(--text)}
+.retour-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+/* ═══ TABLE ═════════════════════════════════════════════════════════════════ */
+.toolbar{display:flex;gap:10px;margin-bottom:1rem;align-items:center;flex-wrap:wrap}
+.toolbar input{flex:1;min-width:180px;max-width:280px}
+.toolbar select{width:180px}
+.spacer{flex:1}
+.toolbar-check{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text2);white-space:nowrap}
+.toolbar-check input{width:auto}
+.table-wrap{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:auto;transition:background .25s,border-color .25s}
+table{width:100%;border-collapse:collapse;font-size:13px}
+thead{background:var(--surface2)}
+th{text-align:left;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--text3);padding:10px 14px;border-bottom:1px solid var(--border);white-space:nowrap}
+td{padding:11px 14px;border-bottom:1px solid var(--border);color:var(--text);vertical-align:middle}
+tr:last-child td{border-bottom:none}
+tbody tr{cursor:pointer;transition:background .1s}
+tbody tr:hover td{background:var(--surface2)}
+.mono{font-family:'DM Mono',monospace;font-size:12px;font-weight:500}
+.muted{color:var(--text2)}.sm{color:var(--text3);font-size:12px}
+
+/* Ligne clôturée : grisée */
+tbody tr.row-closed td{opacity:.5;filter:grayscale(.4)}
+tbody tr.row-closed:hover td{background:var(--surface2)}
+.closed-tag{font-style:italic;color:var(--text3);font-size:11px;margin-left:5px}
+
+.badge{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:20px;font-size:12px;font-weight:500}
+.b-oui{background:#e8f5e9;color:#2e7d32}
+.b-non{background:#fdecea;color:#c62828}
+.b-attente{background:#fff8e1;color:#e65100}
+.b-cloture{background:#e7e5e0;color:#6b6860}
+.dot{width:6px;height:6px;border-radius:50%}
+.b-oui .dot{background:#2e7d32}.b-non .dot{background:#c62828}.b-attente .dot{background:#e65100}.b-cloture .dot{background:#6b6860}
+
+.row-actions{display:flex;gap:6px;opacity:0;pointer-events:none}
+tbody tr:hover .row-actions{opacity:1;pointer-events:auto}
+.row-btn{padding:4px 10px;border:1px solid var(--border);border-radius:6px;font-size:12px;background:var(--surface);cursor:pointer;color:var(--text2)}
+.row-btn:hover{border-color:var(--border2)}
+.row-btn.del:hover{border-color:#c62828;color:#c62828}
+.row-btn.reopen{color:var(--text)}
+.empty-row td{text-align:center;padding:3rem;color:var(--text3)}
+.comment-pill{display:inline-block;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle;font-size:12px;color:var(--text2)}
+
+/* ═══ MODALS ════════════════════════════════════════════════════════════════ */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:200;display:none;align-items:flex-start;justify-content:center;padding:2rem 1rem;overflow-y:auto}
+.overlay.open{display:flex}
+.modal{background:var(--surface);border-radius:16px;padding:2rem;width:100%;max-width:700px;box-shadow:var(--shadow-lg);margin:auto;animation:slideUp .2s ease}
+@keyframes slideUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+.modal h2{font-size:17px;font-weight:600;margin-bottom:1.25rem}
+.modal-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.modal-grid .full{grid-column:1/-1}
+.modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:1.25rem;align-items:center}
+.btn{padding:8px 16px;border:1px solid var(--border);border-radius:8px;font-size:13px;font-weight:500;cursor:pointer;background:var(--surface);color:var(--text)}
+.btn:hover{background:var(--bg)}
+.btn-dark{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.btn-dark:hover{opacity:.88}
+.check-inline{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--text2);margin-right:auto}
+.check-inline input{width:auto}
+
+/* Fiche détail */
+#modal-detail .modal{max-width:780px}
+.fiche-header{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;margin-bottom:1.5rem;padding-bottom:1.25rem;border-bottom:1px solid var(--border)}
+.fiche-id{font-family:'DM Mono',monospace;font-size:12px;color:var(--text3);margin-bottom:4px}
+.fiche-name{font-size:22px;font-weight:600;line-height:1.2}
+.fiche-disparu{font-size:13px;color:var(--text2);margin-top:4px}
+.fiche-badges{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.fiche-section{margin-bottom:1.25rem}
+.fiche-section-title{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--text3);margin-bottom:.75rem;padding-bottom:6px;border-bottom:1px solid var(--border)}
+.fiche-fields{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.fiche-fields.col2{grid-template-columns:1fr 1fr}
+.fiche-field{background:var(--bg);border-radius:8px;padding:10px 13px}
+.ff-label{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--text3);margin-bottom:4px}
+.ff-value{font-size:13px;color:var(--text);line-height:1.5;white-space:pre-wrap}
+.ff-value.empty{color:var(--text3);font-style:italic}
+.fiche-comment{background:var(--bg);border-radius:8px;padding:12px 14px;font-size:13px;line-height:1.7;color:var(--text);white-space:pre-wrap;max-height:180px;overflow-y:auto}
+.fiche-footer{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:1.25rem;padding-top:1rem;border-top:1px solid var(--border)}
+.fiche-author{font-size:12px;color:var(--text3)}
+.fiche-footer-actions{display:flex;gap:8px}
+
+/* ═══ LOADER & TOAST ════════════════════════════════════════════════════════ */
+.loader{position:fixed;inset:0;background:rgba(0,0,0,.08);backdrop-filter:blur(2px);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:300;font-size:14px;color:var(--text2);gap:12px}
+.spinner{width:28px;height:28px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.toast{position:fixed;bottom:1.5rem;right:1.5rem;background:var(--accent);color:var(--accent-fg);padding:10px 18px;border-radius:8px;font-size:13px;z-index:999;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.show{opacity:1}
+
+@media(max-width:768px){
+  .form-grid{grid-template-columns:1fr}
+  .form-grid .full,.form-grid .half{grid-column:1/-1}
+  .stats-grid{grid-template-columns:1fr 1fr}
+  .container{padding:1rem}
+  .topbar{padding:0 1rem}
+  .modal-grid,.fiche-fields,.fiche-fields.col2{grid-template-columns:1fr}
+  .modal-grid .full{grid-column:1/-1}
+  .retour-grid{grid-template-columns:1fr}
+}
+.topbar-right{flex-wrap:wrap;justify-content:flex-end}
+button.user-badge{cursor:pointer;font-family:inherit}
+.toast button{margin-left:12px;padding:4px 10px;border-radius:6px;border:0;cursor:pointer;background:var(--accent-fg);color:var(--accent);font-weight:600}
+.toast.show{pointer-events:auto}
+.corb{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);font-size:13px}
+.bandeau{background:#fff8e1;color:#7a3d00;border-radius:8px;padding:10px 14px;margin-bottom:1rem;font-size:13px}
+[hidden]{display:none!important}
+@media(hover:none){.row-actions{opacity:1;pointer-events:auto}}
+@media(max-width:768px){.topbar{height:auto;padding-top:8px;padding-bottom:8px;gap:8px;flex-wrap:wrap}}
+</style>
+</head>
+<body data-theme="sable">
+
+<div class="loader" id="loader"><div class="spinner"></div>Chargement…</div>
+
+<div class="topbar">
+  <div class="topbar-logo">ARPD · Saisines</div>
+  <div class="topbar-right">
+    <button class="user-badge" id="user-email" title="Nom noté sur les saisines que vous ajoutez">👤 Votre nom</button>
+    <div style="position:relative">
+      <button class="theme-btn" onclick="togglePalette()">
+        <svg width="13" height="13" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="1.4"/><path d="M8 5v3l2.5 1.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+        Thème
+      </button>
+      <div class="theme-palette" id="theme-palette">
+        <div class="theme-option active" onclick="setTheme('sable')"><span class="theme-dot" style="background:#f5f4f0"></span>Sable</div>
+        <div class="theme-option" onclick="setTheme('nuit')"><span class="theme-dot" style="background:#1c1b19;border-color:#555"></span>Nuit</div>
+        <div class="theme-option" onclick="setTheme('marine')"><span class="theme-dot" style="background:#1a3a5c"></span>Marine</div>
+        <div class="theme-option" onclick="setTheme('foret')"><span class="theme-dot" style="background:#1e4a1e"></span>Forêt</div>
+        <div class="theme-option" onclick="setTheme('bordeaux')"><span class="theme-dot" style="background:#6b1515"></span>Bordeaux</div>
+      </div>
+    </div>
+    <a class="sheet-link" id="lien-carte" href="index.html">Carte des membres</a>
+  </div>
+</div>
+
+<div class="container">
+  <div class="bandeau" id="bandeau" hidden></div>
+
+  <div class="stats-grid">
+    <div class="stat-card"><div class="stat-lbl">Total</div><div class="stat-val" id="s-total">—</div></div>
+    <div class="stat-card"><div class="stat-lbl">Retour Oui</div><div class="stat-val c-green" id="s-oui">—</div></div>
+    <div class="stat-card"><div class="stat-lbl">Retour Non</div><div class="stat-val c-red" id="s-non">—</div></div>
+    <div class="stat-card"><div class="stat-lbl">En attente</div><div class="stat-val c-amber" id="s-att">—</div></div>
+    <div class="stat-card"><div class="stat-lbl">Clôturées</div><div class="stat-val c-grey" id="s-cloture">—</div></div>
+  </div>
+
+  <div class="form-card" id="form-card">
+    <h3>Nouvelle saisine</h3>
+    <div class="form-grid">
+      <div class="fld half"><label>Date de la demande de saisine</label><input type="date" id="f-date_demande"/></div>
+      <div class="fld half"><label>Demande envoyée par</label><input id="f-envoye_par" placeholder="Philippe / autre personne"/></div>
+      <div class="fld half"><label>Identité du / de la requérant(e)</label><input id="f-identite" placeholder="Nom, prénom"/></div>
+      <div class="fld half"><label>ID personne disparue</label><input id="f-id_disparu" placeholder="Identifiant ou nom"/></div>
+      <div class="fld full"><label>Coordonnées du / de la requérant(e)</label><textarea id="f-coordonnees" placeholder="Adresse, téléphone, e-mail…"></textarea></div>
+      <div class="fld full">
+        <label>Date(s) du 1<sup>er</sup> contact enquêteur → requérant(e)</label>
+        <div class="dates-list" id="f-contacts-list">
+          <div class="date-row"><input type="date" class="contact-date"/><button class="btn-rm" onclick="rmDate(this,'f-contacts-list')">✕</button></div>
+        </div>
+        <button class="btn-add-date" onclick="addDate('f-contacts-list')">+ Ajouter une date</button>
+      </div>
+      <div class="fld full"><label>Contacté par</label><input id="f-contacte_par" placeholder="Nom de l'enquêteur"/></div>
+      <div class="fld half"><label>Date d'envoi du dossier (enquêteur)</label><input type="date" id="f-date_envoi"/></div>
+      <div class="fld full">
+        <label>Date de retour du dossier complété (requérant)</label>
+        <div class="retour-grid">
+          <div class="fld" style="margin:0"><label style="font-size:11px;color:var(--text3)">Par la Poste</label><input type="date" id="f-date_retour_poste"/></div>
+          <div class="fld" style="margin:0"><label style="font-size:11px;color:var(--text3)">Par voie numérique</label><input type="date" id="f-date_retour_num"/></div>
+        </div>
+      </div>
+      <div class="fld half"><label>Retour secrétaire national (ou autre)</label>
+        <select id="f-retour_secret"><option value="attente">En attente</option><option value="oui">Oui</option><option value="non">Non</option></select>
+      </div>
+      <div class="fld full"><label>Commentaire</label><textarea id="f-commentaire" placeholder="Notes, observations…" style="min-height:80px"></textarea></div>
+    </div>
+    <div class="form-actions"><button class="add-btn" id="add-btn" onclick="addSaisine()">+ Ajouter la saisine</button></div>
+  </div>
+
+  <div class="toolbar">
+    <input placeholder="Rechercher…" oninput="renderSaisines()" id="search-s"/>
+    <select id="flt" onchange="renderSaisines()">
+      <option value="">Tous les statuts</option>
+      <option value="oui">Retour Oui</option>
+      <option value="non">Retour Non</option>
+      <option value="attente">En attente</option>
+    </select>
+    <select id="sort-date" onchange="renderSaisines()">
+      <option value="">Tri par défaut</option>
+      <option value="desc">Date ↓ (plus récente)</option>
+      <option value="asc">Date ↑ (plus ancienne)</option>
+    </select>
+    <label class="toolbar-check"><input type="checkbox" id="hide-closed" onchange="renderSaisines()"/>Masquer les clôturées</label>
+    <div class="spacer"></div>
+    <button class="btn" id="b-csv">Exporter (CSV)</button>
+    <button class="btn" id="b-corb">Supprimées</button>
+    <button class="btn" id="b-import" hidden>Importer</button>
+    <input type="file" id="f-import" accept=".json" hidden>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr>
+        <th>#</th><th>Date demande</th><th>Envoyé par</th><th>Requérant(e)</th>
+        <th>ID disparu(e)</th><th>1<sup>er</sup>(s) contact(s)</th><th>Contacté par</th>
+        <th>Envoi dossier</th><th>Retour Poste</th><th>Retour Num.</th>
+        <th>Retour secret.</th><th>Commentaire</th><th></th>
+      </tr></thead>
+      <tbody id="tb-s"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ═══ MODAL FICHE DÉTAIL ══════════════════════════════════════════════════ -->
+<div class="overlay" id="modal-detail">
+  <div class="modal">
+    <div class="fiche-header">
+      <div>
+        <div class="fiche-id" id="d-id"></div>
+        <div class="fiche-name" id="d-name"></div>
+        <div class="fiche-disparu" id="d-disparu"></div>
+      </div>
+      <div class="fiche-badges">
+        <div id="d-badge"></div>
+        <div id="d-cloture-badge"></div>
+      </div>
+    </div>
+    <div class="fiche-section">
+      <div class="fiche-section-title">Demande de saisine</div>
+      <div class="fiche-fields">
+        <div class="fiche-field"><div class="ff-label">Date demande</div><div class="ff-value" id="d-date_demande"></div></div>
+        <div class="fiche-field"><div class="ff-label">Envoyé par</div><div class="ff-value" id="d-envoye_par"></div></div>
+        <div class="fiche-field"><div class="ff-label">Coordonnées</div><div class="ff-value" id="d-coordonnees"></div></div>
+      </div>
+    </div>
+    <div class="fiche-section">
+      <div class="fiche-section-title">Suivi enquêteur</div>
+      <div class="fiche-fields">
+        <div class="fiche-field"><div class="ff-label">1<sup>er</sup>(s) contact(s)</div><div class="ff-value" id="d-dates_contact"></div></div>
+        <div class="fiche-field"><div class="ff-label">Contacté par</div><div class="ff-value" id="d-contacte_par"></div></div>
+        <div class="fiche-field"><div class="ff-label">Envoi du dossier</div><div class="ff-value" id="d-date_envoi"></div></div>
+      </div>
+    </div>
+    <div class="fiche-section">
+      <div class="fiche-section-title">Retour du dossier</div>
+      <div class="fiche-fields col2">
+        <div class="fiche-field"><div class="ff-label">Par la Poste</div><div class="ff-value" id="d-date_retour_poste"></div></div>
+        <div class="fiche-field"><div class="ff-label">Par voie numérique</div><div class="ff-value" id="d-date_retour_num"></div></div>
+      </div>
+    </div>
+    <div class="fiche-section" id="d-comment-section">
+      <div class="fiche-section-title">Commentaire</div>
+      <div class="fiche-comment" id="d-commentaire"></div>
+    </div>
+    <div class="fiche-footer">
+      <span class="fiche-author" id="d-author"></span>
+      <div class="fiche-footer-actions">
+        <button class="btn" id="d-cloture-btn"></button>
+        <button class="btn" onclick="closeDetail()">Fermer</button>
+        <button class="btn btn-dark" id="d-edit-btn">Modifier</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ MODAL MODIFICATION ══════════════════════════════════════════════════ -->
+<div class="overlay" id="modal">
+  <div class="modal">
+    <h2>Modifier la saisine</h2>
+    <div class="modal-grid">
+      <div class="fld"><label>Date de la demande</label><input type="date" id="e-date_demande"/></div>
+      <div class="fld"><label>Envoyé par</label><input id="e-envoye_par"/></div>
+      <div class="fld"><label>Identité requérant(e)</label><input id="e-identite"/></div>
+      <div class="fld"><label>ID personne disparue</label><input id="e-id_disparu"/></div>
+      <div class="fld full"><label>Coordonnées requérant(e)</label><textarea id="e-coordonnees"></textarea></div>
+      <div class="fld full">
+        <label>Date(s) du 1<sup>er</sup> contact enquêteur → requérant(e)</label>
+        <div class="dates-list" id="e-contacts-list"></div>
+        <button class="btn-add-date" onclick="addDate('e-contacts-list')">+ Ajouter une date</button>
+      </div>
+      <div class="fld full"><label>Contacté par</label><input id="e-contacte_par"/></div>
+      <div class="fld"><label>Date d'envoi du dossier (enquêteur)</label><input type="date" id="e-date_envoi"/></div>
+      <div class="fld full">
+        <label>Date de retour du dossier complété</label>
+        <div class="retour-grid">
+          <div class="fld" style="margin:0"><label style="font-size:11px;color:var(--text3)">Par la Poste</label><input type="date" id="e-date_retour_poste"/></div>
+          <div class="fld" style="margin:0"><label style="font-size:11px;color:var(--text3)">Par voie numérique</label><input type="date" id="e-date_retour_num"/></div>
+        </div>
+      </div>
+      <div class="fld"><label>Retour secrétaire national</label>
+        <select id="e-retour_secret"><option value="attente">En attente</option><option value="oui">Oui</option><option value="non">Non</option></select>
+      </div>
+      <div class="fld full"><label>Commentaire</label><textarea id="e-commentaire" style="min-height:80px"></textarea></div>
+    </div>
+    <div class="modal-actions">
+      <label class="check-inline"><input type="checkbox" id="e-cloture"/>Saisine clôturée</label>
+      <button class="btn" onclick="closeModal()">Annuler</button>
+      <button class="btn btn-dark" onclick="saveEdit()">Enregistrer</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="modal-corb">
+  <div class="modal">
+    <h2>Saisines supprimées</h2>
+    <div id="liste-corb"></div>
+    <div class="modal-actions"><button class="btn" onclick="document.getElementById('modal-corb').classList.remove('open')">Fermer</button></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ── THÈMES ──────────────────────────────────────────────────────────────── */
+var THEME_NAMES = {sable:'Sable',nuit:'Nuit',marine:'Marine',foret:'Forêt',bordeaux:'Bordeaux'};
+function setTheme(name) {
+  document.body.setAttribute('data-theme', name);
+  try { localStorage.setItem('arpd-theme', name); } catch(e){}
+  document.querySelectorAll('.theme-option').forEach(function(el) {
+    el.classList.toggle('active', el.textContent.trim() === (THEME_NAMES[name]||name));
+  });
+  closePalette();
+}
+function togglePalette() { document.getElementById('theme-palette').classList.toggle('open'); }
+function closePalette()  { document.getElementById('theme-palette').classList.remove('open'); }
+document.addEventListener('click', function(e) {
+  if (!e.target.closest('.theme-btn') && !e.target.closest('#theme-palette')) closePalette();
+});
+(function(){ try { var s=localStorage.getItem('arpd-theme'); if(s) setTheme(s); } catch(e){} })();
+
+/* ── ÉTAT ────────────────────────────────────────────────────────────────── */
+var STAT = { oui:'Oui', non:'Non', attente:'En attente' };
+var saisines = [], editId = null;
+var DEMO = !CONFIG.apiKey, auth, db, role = null, brut = [], demoDocs = [];
+var CHAMPS = ['date_demande','envoye_par','identite','coordonnees','id_disparu','contacte_par','date_envoi','date_retour_poste','date_retour_num','retour_secret','commentaire'];
+var DATES = ['date_demande','date_envoi','date_retour_poste','date_retour_num'];
+if (!DEMO) {
+  firebase.initializeApp(CONFIG);
+  auth = firebase.auth(); db = firebase.firestore();
+  db.enablePersistence({synchronizeTabs:true}).catch(function(e){ console.warn(e.code); });
+}
+function peutModifier(){ return role==='admin' || role==='editeur'; }
+function bandeau(msg){ var b=document.getElementById('bandeau'); b.textContent=msg||''; b.hidden=!msg; }
+
+/* ── CONNEXION (même lien d'accès que la carte) ──────────────────────────── */
+async function demarrer() {
+  if (location.hash) document.getElementById('lien-carte').href = 'index.html' + location.hash;
+  majNom();
+  if (DEMO) { role='admin'; bandeau('Mode démonstration : rien n\'est enregistré.'); return entrer(); }
+  var p = new URLSearchParams(location.hash.slice(1));
+  if (p.get('acces') && p.get('cle')) {
+    try { await auth.signInWithEmailAndPassword(p.get('acces')+'@arpd.local', p.get('cle')); } catch(e){}
+  }
+  auth.onAuthStateChanged(async function(u) {
+    if (!u) { show(false); role=null; saisines=[]; droits(); bandeau('Accès non ouvert. Utilisez votre lien d\'accès, ou connectez-vous d\'abord sur la page « Carte des membres ».'); return; }
+    try {
+      var d = await db.collection('acces').doc(u.email.toLowerCase()).get();
+      if (!d.exists) { show(false); bandeau('Ce compte n\'est pas autorisé.'); return; }
+      role = d.data().role;
+    } catch(e) { show(false); bandeau('Vérification impossible : '+e.message); return; }
+    bandeau(''); entrer();
+  });
+}
+function droits() {
+  document.getElementById('form-card').hidden = !peutModifier();
+  document.getElementById('b-corb').hidden = !peutModifier();
+  document.getElementById('b-import').hidden = role !== 'admin';
+}
+function entrer(){ droits(); loadAll(); }
+
+/* ── LECTURE ─────────────────────────────────────────────────────────────── */
+function versEcran(d) {
+  var s = {id:d.id, numero:d.numero, author:d.auteur||'', cloture:!!d.cloture};
+  CHAMPS.forEach(function(k){ s[k] = d[k]||''; });
+  DATES.forEach(function(k){ s[k] = toDisplayDate(s[k]); });
+  s.retour_secret = d.retour_secret||'attente';
+  s.dates_contact = (d.dates_contact||[]).map(toDisplayDate).join('|');
+  return s;
+}
+async function loadAll() {
+  show(true);
+  try {
+    brut = DEMO ? demoDocs.map(function(d){ return Object.assign({}, d); })
+                : (await db.collection('saisines').get()).docs.map(function(x){ return Object.assign({}, x.data(), {id:x.id}); });
+    brut.sort(function(a,b){ return a.numero-b.numero; });
+    saisines = brut.filter(function(d){ return !d.supprime; }).map(versEcran);
+    renderSaisines(); updateStats();
+  } catch(e) {
+    bandeau(e.code==='permission-denied' ? 'Saisines inaccessibles : publiez les nouvelles règles (firestore.rules) dans Firebase.' : 'Chargement impossible : '+e.message);
+  }
+  show(false);
+}
+
+/* ── ÉCRITURE ────────────────────────────────────────────────────────────── */
+function enLigne() {
+  if (!DEMO && !navigator.onLine) { toast('Pas de connexion : rien n\'a été enregistré.'); return false; }
+  return true;
+}
+async function ecrire(id, champs) {
+  if (DEMO) Object.assign(demoDocs.find(function(d){ return d.id===id; }), champs);
+  else await db.collection('saisines').doc(id).update(champs);
+}
+// Modifie en gardant les 10 états précédents
+async function modifier(id, changement, quoi) {
+  if (!enLigne()) return false;
+  var d = brut.find(function(x){ return x.id===id; });
+  if (!d) return false;
+  var avant = Object.assign({}, d); delete avant.id; delete avant.historique;
+  avant.supprime = d.supprime||null;
+  var historique = [{quand:new Date().toISOString(), quoi:quoi, avant:avant}].concat(d.historique||[]).slice(0,10);
+  try { await ecrire(id, Object.assign({}, changement, {historique:historique})); }
+  catch(e) { toast('Erreur : '+e.message); return false; }
+  await loadAll();
+  toast(quoi+' ✓', function(){ annuler(id); });
+  return true;
+}
+async function annuler(id) {
+  if (!enLigne()) return;
+  var d = brut.find(function(x){ return x.id===id; });
+  if (!d || !d.historique || !d.historique.length) return;
+  try { await ecrire(id, Object.assign({}, d.historique[0].avant, {historique:d.historique.slice(1)})); }
+  catch(e) { toast('Erreur : '+e.message); return; }
+  await loadAll(); toast('Action annulée ✓');
+}
+// Premier numéro libre, sans jamais écraser une saisine existante
+async function creer(champs) {
+  var n = brut.reduce(function(m,d){ return Math.max(m,d.numero); }, 0) + 1;
+  if (DEMO) { demoDocs.push(Object.assign({}, champs, {numero:n, id:'s'+n})); return; }
+  for (var essai=0; essai<20; essai++, n++) {
+    var ref = db.collection('saisines').doc('s'+n);
+    var libre = await db.runTransaction(async function(t){
+      if ((await t.get(ref)).exists) return false;
+      t.set(ref, Object.assign({}, champs, {numero:n})); return true;
+    });
+    if (libre) return;
+  }
+  throw new Error('numéro introuvable');
+}
+
+/* ── DATES MULTIPLES ─────────────────────────────────────────────────────── */
+function addDate(listId) {
+  var list = document.getElementById(listId);
+  var row = document.createElement('div'); row.className = 'date-row';
+  row.innerHTML = '<input type="date" class="contact-date"/><button class="btn-rm" onclick="rmDate(this,\''+listId+'\')">✕</button>';
+  list.appendChild(row);
+}
+function rmDate(btn, listId) {
+  var rows = document.getElementById(listId).querySelectorAll('.date-row');
+  if (rows.length <= 1) { btn.closest('.date-row').querySelector('input').value = ''; return; }
+  btn.closest('.date-row').remove();
+}
+function getDates(listId) {
+  return Array.from(document.querySelectorAll('#'+listId+' .contact-date')).map(function(i){return i.value;}).filter(Boolean);
+}
+function setDates(listId, raw) {
+  var list = document.getElementById(listId); list.innerHTML = '';
+  var arr = raw ? raw.split('|').filter(Boolean) : [];
+  if (!arr.length) arr = [''];
+  arr.forEach(function(d) {
+    var row = document.createElement('div'); row.className = 'date-row';
+    row.innerHTML = '<input type="date" class="contact-date" value="'+toInputDate(d)+'"/><button class="btn-rm" onclick="rmDate(this,\''+listId+'\')">✕</button>';
+    list.appendChild(row);
+  });
+}
+
+/* ── UTILITAIRES DATES ───────────────────────────────────────────────────── */
+function fmt(d){ return (!d||d==='')?'—':String(d); }
+function toDisplayDate(d) {
+  if (!d||d==='') return '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(d)){ var p=d.split('-'); return p[2]+'/'+p[1]+'/'+p[0]; }
+  return d;
+}
+function toInputDate(d) {
+  if (!d||d==='') return '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(d)) return d;
+  var p=d.split('/');
+  if (p.length===3&&p[2].length===4) return p[2]+'-'+p[1]+'-'+p[0];
+  return d;
+}
+function toDisplayDates(raw) {
+  if (!raw||raw==='') return '—';
+  var parts = raw.split('|').filter(Boolean);
+  return parts.length ? parts.map(toDisplayDate).join(', ') : '—';
+}
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+/* ── RENDU TABLE ─────────────────────────────────────────────────────────── */
+function badge(s){ return '<span class="badge b-'+s+'"><span class="dot"></span>'+(STAT[s]||s)+'</span>'; }
+function clotureBadge(){ return '<span class="badge b-cloture"><span class="dot"></span>Clôturée</span>'; }
+function isClosed(s){ return s.cloture===true || s.cloture==='oui'; }
+
+function renderSaisines() {
+  var q=(document.getElementById('search-s').value||'').toLowerCase();
+  var f=document.getElementById('flt').value;
+  var sv=document.getElementById('sort-date').value;
+  var hideClosed=document.getElementById('hide-closed').checked;
+  var rows=saisines.filter(function(s){
+    var txt=((s.identite||'')+(s.envoye_par||'')+(s.id_disparu||'')+(s.coordonnees||'')+(s.contacte_par||'')+(s.commentaire||'')).toLowerCase();
+    if (hideClosed && isClosed(s)) return false;
+    return (!q||txt.includes(q))&&(!f||s.retour_secret===f);
+  });
+  if (sv==='asc'||sv==='desc') {
+    rows.sort(function(a,b){
+      var da=toInputDate(a.date_demande)||'',db=toInputDate(b.date_demande)||'';
+      return sv==='asc'?da.localeCompare(db):db.localeCompare(da);
+    });
+  }
+  var tb=document.getElementById('tb-s');
+  if (!rows.length){ tb.innerHTML='<tr class="empty-row"><td colspan="13">Aucune saisine</td></tr>'; return; }
+  tb.innerHTML=rows.map(function(s){
+    var closed=isClosed(s);
+    var comm=s.commentaire
+      ?'<span class="comment-pill" title="'+escHtml(s.commentaire)+'">'+escHtml(s.commentaire)+'</span>'
+      :'<span class="sm">—</span>';
+    return '<tr class="'+(closed?'row-closed':'')+'" onclick="openDetail(\''+s.id+'\')">' +
+      '<td class="sm mono">'+escHtml(s.numero)+'</td>'+
+      '<td class="sm">'+escHtml(fmt(s.date_demande))+'</td>'+
+      '<td class="muted">'+escHtml(s.envoye_par||'—')+'</td>'+
+      '<td style="font-weight:500">'+escHtml(s.identite||'—')+(closed?'<span class="closed-tag">(clôturée)</span>':'')+'</td>'+
+      '<td class="sm">'+escHtml(s.id_disparu||'—')+'</td>'+
+      '<td class="sm">'+escHtml(toDisplayDates(s.dates_contact))+'</td>'+
+      '<td class="sm">'+escHtml(s.contacte_par||'—')+'</td>'+
+      '<td class="sm">'+escHtml(fmt(s.date_envoi))+'</td>'+
+      '<td class="sm">'+escHtml(fmt(s.date_retour_poste))+'</td>'+
+      '<td class="sm">'+escHtml(fmt(s.date_retour_num))+'</td>'+
+      '<td>'+badge(s.retour_secret||'attente')+'</td>'+
+      '<td>'+comm+'</td>'+
+      '<td onclick="event.stopPropagation()"><div class="row-actions"'+(peutModifier()?'':' hidden')+'>'+
+        '<button class="row-btn'+(closed?' reopen':'')+'" onclick="toggleCloture(\''+s.id+'\')">'+(closed?'Rouvrir':'Clôturer')+'</button>'+
+        '<button class="row-btn" onclick="openEdit(\''+s.id+'\')">Modifier</button>'+
+        '<button class="row-btn del" onclick="delSaisine(\''+s.id+'\')">Suppr.</button>'+
+      '</div></td></tr>';
+  }).join('');
+}
+function updateStats(){
+  document.getElementById('s-total').textContent=saisines.length;
+  document.getElementById('s-oui').textContent=saisines.filter(function(s){return s.retour_secret==='oui';}).length;
+  document.getElementById('s-non').textContent=saisines.filter(function(s){return s.retour_secret==='non';}).length;
+  document.getElementById('s-att').textContent=saisines.filter(function(s){return !s.retour_secret||s.retour_secret==='attente';}).length;
+  document.getElementById('s-cloture').textContent=saisines.filter(isClosed).length;
+}
+
+/* ── CLÔTURE / RÉOUVERTURE ───────────────────────────────────────────────── */
+async function toggleCloture(id) {
+  var s = saisines.find(function(x){ return x.id===id; });
+  if (!s) return;
+  var ouvert = document.getElementById('modal-detail').classList.contains('open');
+  if (await modifier(id, {cloture:!s.cloture}, s.cloture?'Saisine rouverte':'Saisine clôturée') && ouvert) openDetail(id);
+}
+
+/* ── FICHE DÉTAIL ────────────────────────────────────────────────────────── */
+function openDetail(id) {
+  var s=saisines.find(function(x){return String(x.id)===String(id);});
+  if (!s) return;
+  var closed=isClosed(s);
+  document.getElementById('d-id').textContent='Saisine #'+s.numero;
+  document.getElementById('d-name').textContent=s.identite||'(sans nom)';
+  document.getElementById('d-disparu').innerHTML=s.id_disparu?'Personne disparue : <strong>'+escHtml(s.id_disparu)+'</strong>':'';
+  document.getElementById('d-badge').innerHTML=badge(s.retour_secret||'attente');
+  document.getElementById('d-cloture-badge').innerHTML=closed?clotureBadge():'';
+  setFF('d-date_demande',     fmt(s.date_demande));
+  setFF('d-envoye_par',       s.envoye_par||'');
+  setFF('d-coordonnees',      s.coordonnees||'');
+  setFF('d-dates_contact',    toDisplayDates(s.dates_contact));
+  setFF('d-contacte_par',     s.contacte_par||'');
+  setFF('d-date_envoi',       fmt(s.date_envoi));
+  setFF('d-date_retour_poste',fmt(s.date_retour_poste));
+  setFF('d-date_retour_num',  fmt(s.date_retour_num));
+  var cs=document.getElementById('d-comment-section');
+  if (s.commentaire&&s.commentaire.trim()) {
+    cs.style.display=''; document.getElementById('d-commentaire').textContent=s.commentaire;
+  } else { cs.style.display='none'; }
+  document.getElementById('d-author').textContent=s.author?'Créé par : '+s.author:'';
+  document.getElementById('d-edit-btn').hidden=!peutModifier();
+  document.getElementById('d-cloture-btn').hidden=!peutModifier();
+  document.getElementById('d-edit-btn').onclick=function(){ closeDetail(); openEdit(id); };
+  var cbtn=document.getElementById('d-cloture-btn');
+  cbtn.textContent=closed?'Rouvrir la saisine':'Clôturer la saisine';
+  cbtn.onclick=function(){ toggleCloture(id); };
+  document.getElementById('modal-detail').classList.add('open');
+}
+function setFF(elId, val) {
+  var el=document.getElementById(elId);
+  if (!val||String(val).trim()===''||val==='—') { el.textContent='—'; el.classList.add('empty'); }
+  else { el.textContent=val; el.classList.remove('empty'); }
+}
+function closeDetail(){ document.getElementById('modal-detail').classList.remove('open'); }
+document.getElementById('modal-detail').addEventListener('click',function(e){ if(e.target===e.currentTarget) closeDetail(); });
+
+/* ── MODIFICATION ────────────────────────────────────────────────────────── */
+function openEdit(id) {
+  var s=saisines.find(function(x){return String(x.id)===String(id);});
+  if (!s) return;
+  editId=id;
+  document.getElementById('e-date_demande').value     =toInputDate(s.date_demande);
+  document.getElementById('e-envoye_par').value       =s.envoye_par||'';
+  document.getElementById('e-identite').value         =s.identite||'';
+  document.getElementById('e-coordonnees').value      =s.coordonnees||'';
+  document.getElementById('e-id_disparu').value       =s.id_disparu||'';
+  document.getElementById('e-contacte_par').value     =s.contacte_par||'';
+  document.getElementById('e-date_envoi').value       =toInputDate(s.date_envoi);
+  document.getElementById('e-date_retour_poste').value=toInputDate(s.date_retour_poste);
+  document.getElementById('e-date_retour_num').value  =toInputDate(s.date_retour_num);
+  document.getElementById('e-retour_secret').value    =s.retour_secret||'attente';
+  document.getElementById('e-commentaire').value      =s.commentaire||'';
+  document.getElementById('e-cloture').checked        =isClosed(s);
+  setDates('e-contacts-list', s.dates_contact||'');
+  document.getElementById('modal').classList.add('open');
+}
+async function saveEdit() {
+  var data = {cloture:document.getElementById('e-cloture').checked, dates_contact:getDates('e-contacts-list')};
+  CHAMPS.forEach(function(k){ data[k] = document.getElementById('e-'+k).value.trim(); });
+  if (!data.identite) { toast('L\'identité du / de la requérant(e) est obligatoire'); return; }
+  if (await modifier(editId, data, 'Modification enregistrée')) closeModal();
+}
+function closeModal(){ document.getElementById('modal').classList.remove('open'); }
+document.getElementById('modal').addEventListener('click',function(e){ if(e.target===e.currentTarget) closeModal(); });
+
+/* ── AJOUTER / SUPPRIMER ─────────────────────────────────────────────────── */
+async function addSaisine() {
+  var data = {cloture:false, dates_contact:getDates('f-contacts-list'), auteur:lireNom()};
+  CHAMPS.forEach(function(k){ data[k] = document.getElementById('f-'+k).value.trim(); });
+  if (!data.identite){ toast('Renseignez au minimum l\'identité du / de la requérant(e)'); return; }
+  if (!enLigne()) return;
+  setAdding(true);
+  try { await creer(data); clearFormSaisine(); await loadAll(); toast('Saisine ajoutée ✓'); }
+  catch(e) { toast('Erreur : '+e.message); }
+  setAdding(false);
+}
+function clearFormSaisine(){
+  ['f-date_demande','f-envoye_par','f-identite','f-coordonnees','f-id_disparu',
+   'f-contacte_par','f-date_envoi','f-date_retour_poste','f-date_retour_num','f-commentaire'].forEach(function(id){
+    document.getElementById(id).value='';
+  });
+  document.getElementById('f-retour_secret').value='attente';
+  setDates('f-contacts-list','');
+}
+function setAdding(b){
+  var btn=document.getElementById('add-btn');
+  btn.disabled=b; btn.textContent=b?'Ajout en cours…':'+ Ajouter la saisine';
+}
+function delSaisine(id){
+  if (!confirm('Supprimer cette saisine ? (récupérable dans « Supprimées »)')) return;
+  modifier(id, {supprime:new Date().toISOString()}, 'Saisine supprimée');
+}
+
+/* ── NOM, CORBEILLE, SAUVEGARDE, IMPORT ──────────────────────────────────── */
+function lireNom(){ try { return localStorage.getItem('arpd-auteur')||''; } catch(e){ return ''; } }
+function majNom(){ document.getElementById('user-email').textContent = '👤 ' + (lireNom()||'Votre nom'); }
+document.getElementById('user-email').onclick = function(){
+  var n = prompt('Votre nom (noté sur les saisines que vous ajoutez) :', lireNom());
+  if (n===null) return;
+  try { localStorage.setItem('arpd-auteur', n.trim()); } catch(e){}
+  majNom();
+};
+function voirCorbeille(){
+  var l = brut.filter(function(d){ return d.supprime; });
+  document.getElementById('liste-corb').innerHTML = l.length ? l.map(function(d){
+    return '<div class="corb"><span>#'+escHtml(d.numero)+' — '+escHtml(d.identite)+'</span><button class="btn" data-id="'+escHtml(d.id)+'">Rétablir</button></div>';
+  }).join('') : '<p class="sm">Aucune.</p>';
+  document.getElementById('modal-corb').classList.add('open');
+}
+document.getElementById('b-corb').onclick = voirCorbeille;
+document.getElementById('liste-corb').onclick = async function(e){
+  var id = e.target.dataset.id;
+  if (id) { await annuler(id); voirCorbeille(); }
+};
+document.getElementById('b-csv').onclick = function(){
+  var cols = ['numero'].concat(CHAMPS, ['dates_contact','author','cloture']);
+  var cel = function(v){ var s=String(v===true?'oui':v===false?'non':v==null?'':v); if(/^[=+\-@]/.test(s)) s="'"+s; return '"'+s.replace(/"/g,'""')+'"'; };
+  var csv = '\ufeff' + [cols.join(';')].concat(saisines.map(function(s){ return cols.map(function(k){ return cel(s[k]); }).join(';'); })).join('\r\n');
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], {type:'text/csv'})); a.download = 'saisines_arpd.csv'; a.click();
+  URL.revokeObjectURL(a.href);
+};
+document.getElementById('b-import').onclick = function(){ document.getElementById('f-import').click(); };
+document.getElementById('f-import').onchange = async function(e){
+  var f = e.target.files[0]; if (!f) return;
+  e.target.value = '';
+  var liste;
+  try {
+    liste = JSON.parse(await f.text());
+    if (!Array.isArray(liste) || !liste.every(function(x){ return Number.isInteger(x.numero) && typeof x.identite==='string'; })) throw 0;
+  } catch(err) { alert('Ce n\'est pas un fichier de saisines.'); return; }
+  if (!enLigne() || !confirm('Importer '+liste.length+' saisines ?')) return;
+  show(true);
+  await loadAll(); show(true);
+  var deja = new Map(brut.map(function(d){ return [d.numero, d]; })), ajout=0, presentes=0, conflits=[], echecs=[];
+  for (var x of liste) {
+    var d = deja.get(x.numero);
+    if (d) { if (d.identite.trim().toLowerCase()===x.identite.trim().toLowerCase()) presentes++; else conflits.push(x.numero); continue; }
+    try {
+      if (DEMO) demoDocs.push(Object.assign({}, x, {id:'s'+x.numero}));
+      else await db.collection('saisines').doc('s'+x.numero).set(x);
+      ajout++;
+    } catch(err) { echecs.push(x.numero+' ('+err.message+')'); }
+  }
+  await loadAll();
+  alert(ajout+' saisine(s) ajoutée(s), '+presentes+' déjà présente(s), '+echecs.length+' échec(s).'
+    + (conflits.length?'\nNuméro déjà pris par une autre saisine, non importé : '+conflits.join(', '):'')
+    + (echecs.length?'\nNon importées : '+echecs.join(', '):''));
+};
+window.addEventListener('online', function(){ if(role) loadAll(); });
+document.addEventListener('visibilitychange', function(){ if(!document.hidden && role) loadAll(); });
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js');
+
+/* ── UI ──────────────────────────────────────────────────────────────────── */
+function show(b){ document.getElementById('loader').style.display=b?'flex':'none'; }
+var toastTimer;
+function toast(msg, defaire){
+  var el=document.getElementById('toast');
+  el.textContent=msg; el.classList.add('show');
+  if (defaire) {
+    var b=document.createElement('button'); b.textContent='↶ Annuler';
+    b.onclick=function(){ el.classList.remove('show'); defaire(); };
+    el.appendChild(b);
+  }
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(function(){ el.classList.remove('show'); }, defaire?12000:3000);
+}
+demarrer();
+</script>
+</body>
+</html>
