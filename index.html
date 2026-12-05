@@ -278,8 +278,12 @@ $("annBouton").onclick = () => annuler(annulable);
 function initCarte(){
   if (carte) return;
   carte = L.map("carte").setView([50.05, 2.85], 8);
-  L.tileLayer("https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2&STYLE=normal&TILEMATRIXSET=PM&FORMAT=image/png&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}",
-    {maxZoom: 18, attribution: "Plan IGN – Géoplateforme"}).addTo(carte);
+  // OpenStreetMap couvre la France, la Belgique et au-delà ; le plan IGN reste au choix
+  const osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+    {maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(carte);
+  const ign = L.tileLayer("https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2&STYLE=normal&TILEMATRIXSET=PM&FORMAT=image/png&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}",
+    {maxZoom: 18, attribution: "Plan IGN – Géoplateforme"});
+  L.control.layers({"Plan complet": osm, "Plan IGN (France)": ign}).addTo(carte);
   coucheRecherche = L.layerGroup().addTo(carte);
   coucheMembres = L.layerGroup().addTo(carte);
   carte.on("click", e => { if (!$("vue-recherche").hidden) definirLieu({lat:e.latlng.lat, lon:e.latlng.lng, label:"Point choisi sur la carte"}); });
