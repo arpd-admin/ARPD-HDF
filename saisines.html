@@ -228,6 +228,7 @@ button.user-badge{cursor:pointer;font-family:inherit}
       </div>
     </div>
     <a class="sheet-link" id="lien-carte" href="index.html">Carte des membres</a>
+    <a class="sheet-link" id="lien-avis" href="avis.html">Avis de recherche</a>
   </div>
 </div>
 
@@ -442,7 +443,7 @@ function bandeau(msg){ var b=document.getElementById('bandeau'); b.textContent=m
 
 /* ── CONNEXION (même lien d'accès que la carte) ──────────────────────────── */
 async function demarrer() {
-  if (location.hash) document.getElementById('lien-carte').href = 'index.html' + location.hash;
+  if (location.hash) { document.getElementById('lien-carte').href = 'index.html' + location.hash; document.getElementById('lien-avis').href = 'avis.html' + location.hash; }
   majNom();
   if (DEMO) { role='admin'; bandeau('Mode démonstration : rien n\'est enregistré.'); return entrer(); }
   var p = new URLSearchParams(location.hash.slice(1));

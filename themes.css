@@ -1,0 +1,36 @@
+/* Thèmes communs à la carte, aux saisines et aux avis */
+:root,[data-theme="sable"]{
+  --bg:#f5f4f0;--surface:#fff;--surface2:#faf9f6;
+  --border:#e2e0d8;--border2:#d0cec5;
+  --text:#1a1916;--text2:#6b6860;--text3:#9b9890;
+  --accent:#1a1916;--accent-fg:#fff;
+  --radius:10px;--shadow:0 2px 12px rgba(0,0,0,.07);--shadow-lg:0 12px 40px rgba(0,0,0,.12);
+}
+[data-theme="nuit"]{
+  --bg:#111110;--surface:#1c1b19;--surface2:#242320;
+  --border:#2e2d2a;--border2:#3a3936;
+  --text:#ede9e0;--text2:#8a8780;--text3:#5a5854;
+  --accent:#e8e4d8;--accent-fg:#1a1916;
+  --shadow:0 2px 12px rgba(0,0,0,.4);--shadow-lg:0 12px 40px rgba(0,0,0,.5);
+}
+[data-theme="marine"]{
+  --bg:#eef2f7;--surface:#fff;--surface2:#f4f7fb;
+  --border:#d0daea;--border2:#b8cade;
+  --text:#0d1f35;--text2:#4a6280;--text3:#8aa0ba;
+  --accent:#1a3a5c;--accent-fg:#fff;
+  --shadow:0 2px 12px rgba(13,31,53,.08);--shadow-lg:0 12px 40px rgba(13,31,53,.15);
+}
+[data-theme="foret"]{
+  --bg:#f0f4f0;--surface:#fff;--surface2:#f5f8f4;
+  --border:#cddece;--border2:#b3ccb4;
+  --text:#142014;--text2:#4a6b4a;--text3:#85a885;
+  --accent:#1e4a1e;--accent-fg:#fff;
+  --shadow:0 2px 12px rgba(20,32,20,.07);--shadow-lg:0 12px 40px rgba(20,32,20,.13);
+}
+[data-theme="bordeaux"]{
+  --bg:#f7f0f0;--surface:#fff;--surface2:#fdf6f6;
+  --border:#ead5d5;--border2:#d4b8b8;
+  --text:#2a0a0a;--text2:#7a4444;--text3:#b08080;
+  --accent:#6b1515;--accent-fg:#fff;
+  --shadow:0 2px 12px rgba(42,10,10,.07);--shadow-lg:0 12px 40px rgba(42,10,10,.13);
+}
